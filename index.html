@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>猜数字游戏</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    font-family: "PingFang SC", "Microsoft YaHei", -apple-system, sans-serif;
+    background: linear-gradient(160deg, #667eea 0%, #764ba2 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 16px;
+  }
+  .card {
+    background: #ffffff;
+    border-radius: 20px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.25);
+    padding: 28px 24px;
+    width: 100%;
+    max-width: 360px;
+    text-align: center;
+    animation: rise .5s ease;
+  }
+  @keyframes rise { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
+  h1 { font-size: 26px; color: #333; margin-bottom: 4px; }
+  .sub { color: #888; font-size: 14px; margin-bottom: 16px; }
+  .remain { font-size: 13px; color: #fff; background: #667eea; display: inline-block;
+            padding: 4px 14px; border-radius: 999px; margin-bottom: 16px; }
+
+  .target-box {
+    width: 96px; height: 96px; margin: 0 auto 20px;
+    background: linear-gradient(135deg, #f6d365, #fda085);
+    border-radius: 18px; display: flex; align-items: center; justify-content: center;
+    font-size: 34px; font-weight: 700; color: #fff;
+    text-shadow: 0 2px 4px rgba(0,0,0,.15);
+  }
+  .target-box.question { background: linear-gradient(135deg, #667eea, #764ba2); }
+
+  input {
+    width: 100%; padding: 14px; font-size: 22px; text-align: center;
+    border: 2px solid #e6e6e6; border-radius: 12px; outline: none;
+    transition: border-color .2s;
+    -moz-appearance: textfield;
+  }
+  input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; }
+  input:focus { border-color: #667eea; }
+
+  .btn {
+    width: 100%; margin-top: 12px; padding: 14px; font-size: 18px;
+    border: none; border-radius: 12px; background: #667eea; color: #fff;
+    cursor: pointer; font-weight: 600; transition: transform .1s, background .2s;
+  }
+  .btn:active { transform: scale(.97); }
+  .btn:disabled { background: #c3c8e6; cursor: not-allowed; }
+
+  .restart {
+    margin-top: 8px; background: #f4f4f6; color: #555; box-shadow: none;
+  }
+  .restart:disabled { background: #f0f0f0; color: #ccc; }
+
+  .result { min-height: 40px; margin-top: 14px; font-size: 16px; font-weight: 600; color: #333; white-space: pre-line; }
+  .hint-big  { color: #e67e22; }
+  .hint-small{ color: #2980b9; }
+  .hint-win  { color: #27ae60; }
+  .hint-lose { color: #e74c3c; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>🎯 猜数字</h1>
+  <p class="sub">心里想的是 1 ~ 100 之间的一个数</p>
+  <div class="remain" id="remain">剩余机会：10</div>
+
+  <div class="target-box question" id="secret">?</div>
+
+  <input type="number" id="guess" placeholder="输入你猜的数字" min="1" max="100" inputmode="numeric">
+  <button class="btn" id="btn">猜！</button>
+  <button class="btn restart" id="restart" disabled>重新开始</button>
+
+  <div class="result" id="result"></div>
+</div>
+
+<script>
+(function () {
+  var MAX = 10;
+  var target, count;
+
+  var secretEl = document.getElementById('secret');
+  var guessEl  = document.getElementById('guess');
+  var btnEl    = document.getElementById('btn');
+  var rstEl    = document.getElementById('restart');
+  var resEl    = document.getElementById('result');
+  var remainEl = document.getElementById('remain');
+
+  function start() {
+    target = Math.floor(Math.random() * 100) + 1;
+    count = 0;
+    secretEl.textContent = '?';
+    secretEl.className = 'target-box question';
+    remainEl.textContent = '剩余机会：' + MAX;
+    resEl.textContent = '';
+    resEl.className = 'result';
+    btnEl.disabled = false;
+    rstEl.disabled = true;
+    guessEl.disabled = false;
+    guessEl.value = '';
+    guessEl.focus();
+  }
+
+  function check() {
+    var text = guessEl.value.trim();
+    var num = parseInt(text, 10);
+
+    if (text === '' || isNaN(num)) {
+      paint('请输入一个整数哦！', 'hint-lose');
+      return;
+    }
+    if (num < 1 || num > 100) {
+      paint('请输入 1 ~ 100 之间的数字！', 'hint-lose');
+      return;
+    }
+
+    count++;
+    remainEl.textContent = '剩余机会：' + (MAX - count);
+    guessEl.value = '';
+
+    if (num > target)      { paint('大了，再猜小一点。', 'hint-big');  }
+    else if (num < target) { paint('小了，再猜大一点。', 'hint-small'); }
+    else {
+      secretEl.textContent = target;
+      secretEl.className = 'target-box';
+      paint('🎉 猜对了！就是 ' + target + '\n你用了 ' + count + ' 次', 'hint-win');
+      end();
+      return;
+    }
+
+    if (count >= MAX) {
+      secretEl.textContent = target;
+      secretEl.className = 'target-box';
+      paint('😅 机会用完了\n正确答案是 ' + target, 'hint-lose');
+      end();
+    }
+  }
+
+  function paint(msg, cls) {
+    resEl.textContent = msg;
+    resEl.className = 'result ' + cls;
+  }
+
+  function end() {
+    btnEl.disabled = true;
+    guessEl.disabled = true;
+    rstEl.disabled = false;
+  }
+
+  btnEl.addEventListener('click', check);
+  guessEl.addEventListener('keydown', function (e) { if (e.key === 'Enter') check(); });
+  rstEl.addEventListener('click', start);
+
+  start();
+})();
+</script>
+</body>
+</html>
